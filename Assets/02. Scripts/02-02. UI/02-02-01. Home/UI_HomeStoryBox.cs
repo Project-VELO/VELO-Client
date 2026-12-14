@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using VInspector;
@@ -86,23 +85,6 @@ public class UI_HomeStoryBox : MonoBehaviour
     /// </summary>
     private static StoryData FindNextStory()
     {
-        List<StoryData> stories = MasterDataQuery.GetAllStoriesInDisplayOrder();
-
-        if (stories.Count == 0)
-        {
-            return null;
-        }
-
-        for (int i = 0; i < stories.Count; i++)
-        {
-            IStoryProgress progress = GameProgressService.Instance.GetStoryProgress(stories[i].StoryId);
-
-            if (progress == null || !progress.IsCompleted)
-            {
-                return stories[i];
-            }
-        }
-
-        return stories[stories.Count - 1];
+        return NextStoryFinder.Find(PlayerDataProvider.Instance.Data.Progress);
     }
 }

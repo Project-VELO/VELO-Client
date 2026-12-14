@@ -14,6 +14,8 @@ public class PlayerDataProvider : POCOSingleton<PlayerDataProvider>
 
     public SaveService SaveService => _saveService;
 
+    public int ActiveSlot => _saveService.ActiveSlot;
+
     public PlayerData Data
     {
         get
@@ -42,13 +44,7 @@ public class PlayerDataProvider : POCOSingleton<PlayerDataProvider>
             return;
         }
 
-        // 불러온 세이브에 진행 기록이 없는 스토리를 채웁니다.
-        // 스키마 버전이 다른 세이브는 경고만 남기고 통과하고, 진행 데이터가 통째로 없으면 빈 상태로 복구되므로,
-        // 이 보정이 없으면 해금 조건이 걸린 챕터가 전부 잠긴 채로 게임이 시작됩니다.
-        if (StoryProgressService.SyncStoryProgresses(_data.Progress))
-        {
-            Save();
-        }
+        SyncLoadedProgress();
     }
 
     /// <summary>
@@ -56,14 +52,48 @@ public class PlayerDataProvider : POCOSingleton<PlayerDataProvider>
     /// </summary>
     public void InitData(NewGameConfigData config = null)
     {
+        CreateNewData(config);
+        Save();
+    }
+
+    /// <summary>
+    /// 그 슬롯에 빈 진행도로 새 게임을 만들어 저장합니다(타이틀 새 게임). 다른 슬롯 파일은 건드리지 않고,
+    /// 저장에 실패하면 이전 슬롯과 데이터로 되돌려 타이틀에 남게 합니다.
+    /// </summary>
+    public bool StartNewGame(int slot)
+    {
+        int previousSlot = _saveService.ActiveSlot;
+        PlayerData previousData = _data;
+
+        _saveService.SetSlot(slot);
+        CreateNewData(null);
+
+        if (Save())
+        {
+            return true;
+        }
+
+        _saveService.SetSlot(previousSlot);
+        _data = previousData;
+        return false;
+    }
+
+    /// <summary>
+    /// 사용 중인 슬롯을 불러와 활성 슬롯으로 둡니다. 읽지 못하면 아무것도 바꾸지 않고 false를 돌려줍니다.
+    /// </summary>
+    public bool TrySelectSlot(int slot)
+    {
         MasterDataProvider.Instance.Build();
 
-        _data = new PlayerData();
-        _data.InitPlayerData(config ?? MasterDataProvider.Instance.NewGameConfig);
+        if (_saveService.TryLoadSlot(slot, out PlayerData data) != ESaveSlotState.USED)
+        {
+            return false;
+        }
 
-        StoryProgressService.SyncStoryProgresses(_data.Progress);
-
-        Save();
+        _saveService.SetSlot(slot);
+        _data = data;
+        SyncLoadedProgress();
+        return true;
     }
 
     /// <summary>
@@ -123,5 +153,27 @@ public class PlayerDataProvider : POCOSingleton<PlayerDataProvider>
         }
 
         return bestRecord;
+    }
+
+    private void CreateNewData(NewGameConfigData config)
+    {
+        MasterDataProvider.Instance.Build();
+
+        _data = new PlayerData();
+        _data.InitPlayerData(config ?? MasterDataProvider.Instance.NewGameConfig);
+
+        StoryProgressService.SyncStoryProgresses(_data.Progress);
+    }
+
+    /// <summary>
+    /// 불러온 세이브에 진행 기록이 없는 스토리를 채웁니다. 이 보정이 없으면 스키마 버전이 다르거나
+    /// 진행 데이터가 통째로 없던 세이브에서 해금 조건이 걸린 챕터가 전부 잠긴 채로 시작합니다.
+    /// </summary>
+    private void SyncLoadedProgress()
+    {
+        if (StoryProgressService.SyncStoryProgresses(_data.Progress))
+        {
+            Save();
+        }
     }
 }

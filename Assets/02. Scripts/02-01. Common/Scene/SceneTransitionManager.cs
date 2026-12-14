@@ -50,7 +50,7 @@ public class SceneTransitionManager : MonoBehaviourSingleton<SceneTransitionMana
 
         if (!hasSubScene)
         {
-            LoadSceneAsync(ESceneNames.HomeScene, this.GetCancellationTokenOnDestroy()).Forget();
+            LoadSceneAsync(ESceneNames.TitleScene, this.GetCancellationTokenOnDestroy()).Forget();
         }
     }
 

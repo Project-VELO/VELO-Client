@@ -16,7 +16,10 @@ public static class PlayerDataResetter
         ClearSessionContexts();
     }
 
-    private static void ClearSessionContexts()
+    /// <summary>
+    /// 타이틀에서 슬롯을 바꿔 들어갈 때도 부릅니다. 지난 슬롯의 세션 값이 새 슬롯에 남지 않게 합니다.
+    /// </summary>
+    public static void ClearSessionContexts()
     {
         StoryEntryContext.Instance.Clear();
         LiveEntryContext.Instance.Clear();

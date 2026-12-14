@@ -22,6 +22,18 @@ public class SaveService
     /// event로 선언한 것은 외부에서 대입으로 기존 구독자를 지워 버리지 못하게 하기 위해서입니다.
     public event Action OnSaveFailed;
 
+    private int _slot = SavePaths.FIRST_SLOT;
+
+    /// <summary>
+    /// 저장, 불러오기, 삭제가 쓰는 슬롯입니다. 타이틀에서 슬롯을 고르기 전에는 1번(기존 세이브)입니다.
+    /// </summary>
+    public int ActiveSlot => _slot;
+
+    public void SetSlot(int slot)
+    {
+        _slot = slot;
+    }
+
     /// <summary>
     /// 저장은 원자적으로 수행합니다. 임시 파일에 먼저 쓰고 기존 파일을 백업으로 돌린 뒤 교체하므로,
     /// 쓰기 도중 게임이 강제 종료되어도 정식 파일이 반쪽으로 남지 않습니다.
@@ -46,7 +58,7 @@ public class SaveService
             Debug.LogWarning($"[SaveService] 저장 시도 {attempt + 1}회 실패: {error}");
         }
 
-        Debug.LogError($"[SaveService] 저장에 최종 실패했습니다: {SavePaths.SaveFilePath}");
+        Debug.LogError($"[SaveService] 저장에 최종 실패했습니다: {SavePaths.GetSaveFilePath(_slot)}");
         OnSaveFailed?.Invoke();
 
         return false;
@@ -58,38 +70,50 @@ public class SaveService
     /// </summary>
     public PlayerData Load()
     {
-        if (TryRead(SavePaths.SaveFilePath, out PlayerData data))
+        return TryLoadSlot(_slot, out PlayerData data) == ESaveSlotState.USED ? data : null;
+    }
+
+    /// <summary>
+    /// 슬롯 하나를 읽기만 합니다. 파일이 없으면 EMPTY, 정식 파일과 백업을 모두 읽지 못하면 BROKEN이고,
+    /// 어느 경우에도 새 게임을 만들거나 저장하지 않습니다(타이틀의 슬롯 목록이 씁니다).
+    /// </summary>
+    public ESaveSlotState TryLoadSlot(int slot, out PlayerData data)
+    {
+        string savePath = SavePaths.GetSaveFilePath(slot);
+        string backupPath = SavePaths.GetBackupFilePath(slot);
+
+        if (TryRead(savePath, out data))
         {
-            return data;
+            return ESaveSlotState.USED;
         }
 
-        if (TryRead(SavePaths.BackupFilePath, out PlayerData backup))
+        if (TryRead(backupPath, out data))
         {
-            Debug.LogWarning("[SaveService] 정식 세이브를 읽지 못해 직전 저장본으로 복구했습니다.");
-            return backup;
+            Debug.LogWarning($"[SaveService] 정식 세이브를 읽지 못해 직전 저장본으로 복구했습니다: {backupPath}");
+            return ESaveSlotState.USED;
         }
 
-        return null;
+        return File.Exists(savePath) || File.Exists(backupPath) ? ESaveSlotState.BROKEN : ESaveSlotState.EMPTY;
     }
 
     public bool HasSaveFile()
     {
-        return File.Exists(SavePaths.SaveFilePath) || File.Exists(SavePaths.BackupFilePath);
+        return File.Exists(SavePaths.GetSaveFilePath(_slot)) || File.Exists(SavePaths.GetBackupFilePath(_slot));
     }
 
     /// <summary>
-    /// 세이브를 모두 지웁니다. 신규 게임 리셋에 사용합니다.
+    /// 지금 슬롯의 세이브를 모두 지웁니다. 신규 게임 리셋에 사용하며 다른 슬롯은 건드리지 않습니다.
     /// </summary>
     public void Delete()
     {
-        DeleteIfExists(SavePaths.SaveFilePath);
-        DeleteIfExists(SavePaths.BackupFilePath);
-        DeleteIfExists(SavePaths.TempFilePath);
+        DeleteIfExists(SavePaths.GetSaveFilePath(_slot));
+        DeleteIfExists(SavePaths.GetBackupFilePath(_slot));
+        DeleteIfExists(SavePaths.GetTempFilePath(_slot));
     }
 
     private bool TryWrite(string json, out string error)
     {
-        return AtomicFileWriter.TryWrite(SavePaths.TempFilePath, SavePaths.SaveFilePath, SavePaths.BackupFilePath, json, out error);
+        return AtomicFileWriter.TryWrite(SavePaths.GetTempFilePath(_slot), SavePaths.GetSaveFilePath(_slot), SavePaths.GetBackupFilePath(_slot), json, out error);
     }
 
     private bool TryRead(string path, out PlayerData data)

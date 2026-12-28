@@ -46,11 +46,7 @@ public class LiveLaneInputRelay
             return;
         }
 
-        if (_liveUI.LaneFeedback != null)
-        {
-            _liveUI.LaneFeedback.RefreshLanePress(lane);
-        }
-
+        _liveUI.RefreshLanePress(lane);
         _judgementProcessor.PressLane(lane, _conductor.JudgementTimeMs);
     }
 

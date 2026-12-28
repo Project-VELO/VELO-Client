@@ -241,6 +241,11 @@ public class LiveEditorTestPlayController : MonoBehaviour
             return;
         }
 
+        if (_liveUI != null)
+        {
+            _liveUI.RefreshLanePress(lane);
+        }
+
         _judgementProcessor.PressLane(lane, _conductor.SongTimeMs);
     }
 

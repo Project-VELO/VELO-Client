@@ -4,6 +4,7 @@ using VInspector;
 
 /// <summary>
 /// 판정이 확정된 레인의 판정선 자리에 타격 이펙트를 띄우고, 그 레인을 한 번 번쩍이게 합니다.
+/// 번쩍임은 칠 노트가 없어도 키를 누를 때마다 켭니다. 판정 때도 켜는 것은 롱노트가 입력 없이 끝까지 유지되어 확정되기 때문입니다.
 ///
 /// PERFECT만 가장 큰 이펙트를 쓰고 GREAT와 GOOD은 한 단계 작은 이펙트를 씁니다. BAD는 제대로 친 타격이 아니므로 아무것도 띄우지 않습니다.
 /// 연타에서는 앞선 이펙트가 끝나기 전에 다음 이펙트가 겹쳐 나와야 하므로, 레인마다 하나를 두고 다시 재생하지 않고
@@ -59,6 +60,11 @@ public class UI_LiveHitEffect : MonoBehaviour
         EPoolable effectType = judgement == EJudgement.PERFECT ? EPoolable.LiveHitEffectPerfect : EPoolable.LiveHitEffectGreat;
 
         SpawnEffect(effectType, lane);
+        _laneFlash.RefreshFlash(lane);
+    }
+
+    public void RefreshLaneFlash(int lane)
+    {
         _laneFlash.RefreshFlash(lane);
     }
 
